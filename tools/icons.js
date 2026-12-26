@@ -1,0 +1,3 @@
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(), p = await b.newPage();
+  for (const s of [192, 512]) { await p.setViewportSize({ width: s, height: s }); await p.setContent(`<body style="margin:0;background:#0a5cff"><svg width="${s}" height="${s}" viewBox="0 0 100 100" style="display:block"><g fill="none" stroke="#fff" stroke-width="5"><rect x="24" y="26" width="52" height="48" rx="5"/><path d="M24 42h52M24 58h52M42 26v48"/></g><rect x="42" y="42" width="34" height="16" fill="#ffb400"/></svg>`); await p.screenshot({ path: `icon-${s}.png` }); } await b.close(); })();
