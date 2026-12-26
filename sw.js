@@ -1,5 +1,5 @@
 // Offline support: pages and lessons come from the network first, then from the last saved copy. Audio is not stored.
-const C = 'learnit-2', F = ['./', 'index.html', 'style.css', 'lessons.js', 'videos.js', 'timing.js', 'sheet.js', 'player.js', 'app.js', 'fonts/figtree.woff2', 'icon-192.png', 'manifest.webmanifest'];
+const C = 'learnit-4', F = ['./', 'index.html', 'style.css', 'course.js', 'index.js', 'content/dsl.js', 'engine.js', 'sheet.js', 'sqlpad.js', 'player.js', 'app.js', 'fonts/figtree.woff2', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('learnit-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

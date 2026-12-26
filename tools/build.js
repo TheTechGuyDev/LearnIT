@@ -1,0 +1,41 @@
+// Checks every module and writes index.js and content/tNN.js. usage: node tools/build.js [module numbers] [--say FOLDER]
+// Reads content/mNN.js, media/times.json (made by voice.py) and media/yt.json. --say writes the narration script for voice.py.
+const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..'), P = f => path.join(R, f); global.window = global;
+require(P('course.js')); require(P('engine.js')); require(P('content/dsl.js')); require(P('content/db.js'));
+const SqlPad = (eval(fs.readFileSync(P('sqlpad.js'), 'utf8')), window.SqlPad), av = process.argv.slice(2), only = av.filter(x => /^\d+$/.test(x)).map(Number), sayDir = av.includes('--say') && av[av.indexOf('--say') + 1];
+const read = (f, d) => fs.existsSync(P(f)) ? JSON.parse(fs.readFileSync(P(f), 'utf8')) : d, times = read('media/times.json', {}), yt = read('media/yt.json', {});
+require(P('lib/sql-wasm.js'))().then(SQL => {
+  const bad = [], w = (...a) => bad.push(a.join(' ')), order = COURSES.flatMap(c => c.levels.flatMap(l => l[2])), MODS = {}; let n = 1, says = {};
+  const strip = t => t.replace(/```/g, '');
+  const q = (db, s) => SqlPad.last(db.exec(s));
+  for (const k of [0, ...order]) {
+    const f = P(`content/m${String(k || 1).padStart(2, '0')}.js`); if (!fs.existsSync(f)) { w(`module ${k} missing`); continue; } if (k) require(f); else require(f);
+    const m = MC[k], first = k ? n : 0, chk = !only.length || only.includes(k), id = `m${k}`; const outs = m.lessons.map(() => ({}));
+    const prac = (p, name) => { if (!p || !chk) return; if (p.todo) { if (p.todo.length < 5) w(id, name, 'short checklist'); return; } if (!p.tasks?.length) return w(id, name, 'no tasks');
+      if (p.db) p.tasks.forEach((t, i) => { if (!t.hint || !t.q) w(id, name, i + 1, 'needs q and hint'); try { const r = SqlPad.check(SQL, p, i, t.sql); if (!r.ok) w(id, name, 'task', i + 1, 'model query fails:', r.err || r.msg); else if (!t.probe && !r.out?.values.length) w(id, name, 'task', i + 1, 'returns no rows'); } catch (e) { w(id, name, 'task', i + 1, e.message); } }); };
+    m.lessons.forEach((l, i) => { // results for the queries shown in the videos
+      l.video.steps.forEach((s, j) => { if (s.kind === 'x' && s.out === 1) { const db = new SQL.Database(); try { db.run(DBS[l.video.db || 'shop']); if (l.video.setup) db.run(l.video.setup); const r = q(db, s.run || s.code); outs[i][j] = r ? [r.columns, ...r.values.slice(0, s.n || 6).map(v => v.map(x => x === null ? null : String(typeof x === 'number' ? +x.toFixed(2) : x)))] : [['Done']]; } catch (e) { w(id, 'lesson', i + 1, 'step', j + 1, e.message); } db.close(); } });
+    });
+    TM[k] = { times: [], yt: [], out: outs }; const rawPrac = m.lessons.map(l => l.practice);
+    window.prepare(k);
+    const sheetPrac = (p, name) => { if (!p || p.todo || p.db || !chk) return; const st = { cells: { ...p.cells }, fmt: { ...p.fmt } }; p.tasks.forEach((t, i) => { if (!t.hint || !t.q) w(id, name, i + 1, 'needs q and hint'); if (t.order) return; for (const [c, is, eq] of [['c', 'is', 'eq'], ['c2', 'is2', 'eq2'], ['c3', 'is3', 'eq3']]) { if (!t[c]) continue; if (!p.cols.includes(t[c][0]) || +t[c].slice(1) > p.rows) w(id, name, 'task', i + 1, t[c], 'is outside the sheet'); if (t[is] != null) st.cells[t[c]] = t[is]; if (t[eq]) { if (p.cells[t[c]] && !t.over) w(id, name, 'task', i + 1, t[c], 'is not empty'); st.cells[t[c]] = t[eq]; if (t.use && c === 'c' && ![].concat(t.use).every(u => t[eq].toUpperCase().includes(u))) w(id, name, 'task', i + 1, 'model lacks', t.use); if (!Calc.sameFormula(st.cells, t[c], t[eq], p.names, t.free)) w(id, name, 'task', i + 1, 'model formula fails:', t[eq], '->', Calc.calc(st.cells, t[c], p.names)); if (process.env.V) console.log('   ', k, name, i + 1, t[eq], '->', Calc.calc(st.cells, t[c], p.names)); } } }); };
+    m.lessons.forEach((l, i) => {
+      const g = first + i, name = `lesson ${i + 1}`; prac(l.practice, name); sheetPrac(l.practice, name); const v = l.video, S = v.steps, words = S.reduce((a, s) => a + s.say.split(/\s+/).length, 0);
+      if (chk && k > 1) {
+        if (words < 400) w(id, name, 'narration has only', words, 'words'); if (!S[0].h) w(id, name, 'first step needs H()'); if (S.filter(s => s.h).length < 4) w(id, name, 'few sections');
+        S.forEach((s, j) => { const at = `${id} ${name} step ${j + 1}:`; if (!s.say) w(at, 'no narration'); if (/[<>=*#&\/\\_+]|\d{7}|\d[a-z]{3}/.test(s.say)) w(at, 'say it in words:', s.say); if (s.kind === 'cards' && (!s.cards.length || s.cards.length > 6 || s.cards.some(c => String(c).length > 38))) w(at, 'cards too many or too long:', s.cards.filter(c => c.length > 38)); if (s.kind === 'title' && s.big.length > 34) w(at, 'title too long'); if (s.kind === 'x' && ((s.code || '').split('\n').some(x => x.length > 52) || (s.code || '').split('\n').length > 9)) w(at, 'code too long'); if (s.kind === 'x' && s.out && s.out.length > 9) w(at, 'table too long'); if (s.kind === 'sheet') { if (!v.cols) w(at, 'no sheet data'); for (const x of [s.type?.[0], ...(s.sel || '').split(':'), ...(s.mark || '').split(':'), ...Object.keys(s.set || {}), ...(s.down || '').split(':')].filter(Boolean)) if (!v.cols?.includes(x[0]) || +x.slice(1) > v.rows) w(at, x, 'is outside the sheet'); if (/^(Error|Circular|#NAME)/.test(s.type?.[2] || '')) w(at, s.type.join(' ')); if (s.press && !(v.rib || ['Home', 'Insert', 'Data', 'View']).includes(s.press)) w(at, 'no button', s.press); } if (process.env.V && s.type?.[1][0] === '=') console.log('   ', k, name, j + 1, s.type[1], '->', s.type[2], JSON.stringify(s.after)); });
+        if (l.quiz?.length !== 10) w(id, name, 'quiz has', l.quiz?.length); l.quiz.forEach((x, j) => { if (x.length !== 6) w(id, name, 'question', j + 1, 'has', x.length, 'parts'); if (new Set(x.slice(1, 5).map(o => String(o).toLowerCase() === String(o).toUpperCase() ? o : o)).size !== 4) w(id, name, 'question', j + 1, 'repeats an option'); });
+        if (!l.goal || !l.mistake || l.body?.length < 3 || l.steps?.length < 4) w(id, name, 'text is incomplete'); if (!l.practice && !l.file) w(id, name, 'no practice or file'); if (l.file) { const r = typeof l.file.rows === 'function' ? l.file.rows() : l.file.rows; if (r.some(x => x.length !== r[0].length)) w(id, name, 'uneven file'); }
+      }
+      says[g] = S.map(s => [s.say, s.wait || 0]); const t = times[g]; if (!t) { if (chk) w(id, name, `(${g}) not recorded`); } else if (t[0].length !== S.length || JSON.stringify(t[2]) !== JSON.stringify(hash(says[g]))) w(id, name, `(${g}) narration changed, record again`); if (t && k && (t[1] < 180 || t[1] > 600)) w(id, name, 'video lasts', t[1], 's'); if (k > 1 && chk && !(yt[g]?.length)) w(id, name, `(${g}) no YouTube videos`);
+      TM[k].times.push(t ? t.slice(0, 2) : [S.map((_, j) => [j * 6 + .5, j * 6 + 6]), S.length * 6 + 1]); TM[k].yt.push(yt[g] || null);
+    });
+    if (k) { if (chk) { prac(m.project, 'project'); sheetPrac(m.project, 'project'); if (!(m.theory?.length >= 3) || m.theory.some(t => t.length !== 3 || t[2].length < 2)) w(id, 'theory incomplete'); const lv = COURSES.flatMap(c => c.levels).find(l => l[2].at(-1) === k); if (lv && !m.final) w(id, 'needs a level project'); prac(m.final, 'final'); sheetPrac(m.final, 'final'); } n += m.lessons.length; }
+    MODS[k] = { t: m.t || '', first, L: m.lessons.map((l, i) => [l.t, Math.max(1, Math.round(TM[k].times[i][1] / 60)), l.practice ? 1 : 0]), theory: m.theory?.length || 0, project: m.project?.t, tasks: (m.project?.tasks || m.project?.todo)?.length, final: m.final?.t };
+    if (k !== 0) fs.writeFileSync(P(`content/t${String(k).padStart(2, '0')}.js`), `// Generated by tools/build.js: narration times, YouTube sections and query results.\n${k === 1 ? `TM[0] = ${JSON.stringify(TM[0])};\n` : ''}TM[${k}] = ${JSON.stringify(TM[k])};\n`);
+  }
+  fs.writeFileSync(P('index.js'), '// Generated by tools/build.js: titles and lengths of every lesson.\nwindow.MODS = ' + JSON.stringify(MODS) + ';\n');
+  if (sayDir) fs.writeFileSync(path.join(sayDir, 'say.json'), JSON.stringify(says));
+  console.log(bad.length ? bad.join('\n') : 'All checks passed'); console.log(Object.keys(MODS).length - 1, 'modules,', n - 1, 'lessons');
+});
+function hash(s) { let h = 0; for (const c of JSON.stringify(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
