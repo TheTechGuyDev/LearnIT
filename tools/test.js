@@ -1,9 +1,9 @@
 // Run node tools/serve.js, then: node tools/test.js [folder for screenshots] [parts, see the end of this file]
-const { chromium } = require('playwright'), out = process.argv[2] || '.', want = (process.argv[3] || 'engine,pointing,video,locks,old,excel,sql,data,phone,anim').split(','), assert = require('assert');
+const { chromium } = require('playwright'), out = process.argv[2] || '.', want = (process.argv[3] || 'engine,pointing,video,locks,old,certs,intro,leave,excel,sql,data,phone,anim').split(','), assert = require('assert');
 const U = 'http://localhost:8123/index.html', errs = [], bad = [];
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const mk = async (o) => { const c = await b.newContext(o), p = await c.newPage(); await p.route(/iframe_api/, r => r.fulfill({ contentType: 'text/javascript', body: `window.YT={Player:function(el,o){window.yt={o,loads:[],end(){o.events.onStateChange({data:1});o.events.onStateChange({data:0})}};this.loadVideoById=v=>yt.loads.push(v);setTimeout(()=>o.events.onReady(),20)}};window.onYouTubeIframeAPIReady()` })); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text())); return p; };
+  const mk = async (o) => { const c = await b.newContext(o), p = await c.newPage(); await p.route(/iframe_api/, r => r.fulfill({ contentType: 'text/javascript', body: `window.YT={Player:function(el,o){window.yt={o,loads:[],end(){o.events.onStateChange({data:1});o.events.onStateChange({data:0})}};this.loadVideoById=v=>yt.loads.push(v);this.getPlayerState=()=>yt.state;this.pauseVideo=()=>{yt.paused=1};setTimeout(()=>o.events.onReady(),20)}};window.onYouTubeIframeAPIReady()` })); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text())); return p; };
   const unlock = p => p.evaluate(() => localStorage.setItem('learnit-v1', JSON.stringify({ v: 3, quiz: Object.fromEntries(Array.from({ length: 116 }, (_, i) => [i + 1, 10])) })));
   const wide = async (p, w) => { const x = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (x > 0) bad.push(`${w} is ${x} wider than the screen`); };
   const go = async (p, h) => { await p.evaluate(h => { location.hash = h; }, h); await p.waitForFunction(() => { const h = document.querySelector('#app h1'); return h && h.textContent !== 'Loading...' && document.title.startsWith(location.hash === '#home' ? 'LearnIT' : h.textContent); }, null, { timeout: 15000 }); await p.waitForTimeout(40); await wide(p, h); };
@@ -49,7 +49,7 @@ const U = 'http://localhost:8123/index.html', errs = [], bad = [];
       await go(p, 'module-' + m); if (!/100%/.test(await p.textContent('.ptop'))) bad.push(`module ${m} is not at 100%`);
     }
     await p.reload(); await go(p, k); if (!/100%/.test(await p.textContent('.ptop'))) bad.push(`${k} is not at 100%`); await p.screenshot({ path: `${out}/desk-${k}.png`, fullPage: true });
-    await go(p, 'progress'); await p.fill('#cname', 'Sample Learner'); const n = await p.locator('#cpick option').count(); if (n !== mods.length + 3) bad.push(`${k}: ${n} certificates`); await p.waitForTimeout(200); await p.screenshot({ path: `${out}/desk-${k}-progress.png`, fullPage: true }); await go(p, 'home'); console.log(k, 'course done');
+    await go(p, 'progress'); await p.fill('#cname', 'Sample Learner'); const n = await p.locator('#cpick option').count(); if (n !== mods.length + 3 + mods.reduce((a, m) => a + m[1].L.length, 0)) bad.push(`${k}: ${n} certificates`); await p.waitForTimeout(200); await p.screenshot({ path: `${out}/desk-${k}-progress.png`, fullPage: true }); await go(p, 'home'); console.log(k, 'course done');
   }
   // Every page on a phone.
   async function phone() {
@@ -68,7 +68,7 @@ const U = 'http://localhost:8123/index.html', errs = [], bad = [];
   // Progress saved by the first two versions of the app is kept.
   async function old() {
     const p = await mk({}); await p.goto(U); await p.evaluate(() => localStorage.setItem('learnit-v1', JSON.stringify({ v: 2, name: 'Sample', quiz: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => [i, 9])), prac: { 3: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, project: 1 }, sheet: {}, theory: Object.fromEntries([0, 1, 2, 3, 4].map(i => [i, { text: 'my answer', pts: [true] }])), days: ['2026-12-20'], pos: {}, seen: {}, last: 9, cert: '1 December 2026' })));
-    await p.reload(); await go(p, 'module-1'); assert.match(await p.textContent('.ptop'), /9 of 9.*100%/s); await go(p, 'lesson-10'); assert.doesNotMatch(await p.textContent('h1'), /locked/); await go(p, 'theory-1'); assert.strictEqual(await p.inputValue('#th-0'), 'my answer'); await go(p, 'progress'); assert.strictEqual(await p.locator('#cpick option').count(), 1);
+    await p.reload(); await go(p, 'module-1'); assert.match(await p.textContent('.ptop'), /9 of 9.*100%/s); await go(p, 'lesson-10'); assert.doesNotMatch(await p.textContent('h1'), /locked/); await go(p, 'theory-1'); assert.strictEqual(await p.inputValue('#th-0'), 'my answer'); await go(p, 'progress'); assert.strictEqual(await p.locator('#cpick option').count(), 10);
     await p.evaluate(() => localStorage.setItem('learnit-v1', JSON.stringify({ quiz: { 1: 5, 2: 5 }, prac: { 3: 1 }, days: ['2026-12-26'], last: 3 }))); await p.reload(); await go(p, 'lesson-2'); assert.match(await p.textContent('h1'), /locked/); console.log('old progress ok');
   }
   // Countdown after a video, cancel, and YouTube sections one after another.
@@ -103,7 +103,27 @@ const U = 'http://localhost:8123/index.html', errs = [], bad = [];
       }
     })); console.log('videos drawn');
   }
-  const parts = { engine, pointing, video, locks, old, excel: () => course('excel'), sql: () => course('sql'), data: () => course('data'), phone, anim };
+  // A certificate for each passed quiz, saved as an image. No pass, no certificate.
+  async function certs() {
+    const p = await mk({ viewport: { width: 1100, height: 900 }, acceptDownloads: true }); await p.goto(U); await go(p, 'quiz-1'); await quiz(p, 7); assert.strictEqual(await p.locator('#cdl').count(), 0); await p.evaluate(() => { location.hash = 'certificate-1'; }); await p.waitForFunction(() => location.hash === '#lesson-1');
+    await go(p, 'quiz-1'); await quiz(p, 9); await p.click('#cdl'); assert.ok(await p.locator('.certbox .need').isVisible()); await p.fill('#cname', 'Adébáyọ̀ Ṣọlá'); const [d] = await Promise.all([p.waitForEvent('download'), p.click('#cdl')]); assert.strictEqual(d.suggestedFilename(), 'LearnIT-What-Excel-is-and-what-it-is-used-for.png'); await d.saveAs(`${out}/cert-lesson.png`);
+    await p.waitForTimeout(300); await p.screenshot({ path: `${out}/cert-result.png`, fullPage: true }); await go(p, 'lesson-1'); await p.click('text=Certificate'); await p.waitForSelector('#cert'); assert.match(await p.inputValue('#cname'), /Ad/); await go(p, 'progress'); assert.strictEqual(await p.locator('#cdl').count(), 1);
+    const c = await b.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' }), f = await c.newPage(); await f.addInitScript(() => { navigator.canShare = () => true; navigator.share = async x => { window.shared = [x.files[0].name, x.files[0].type, x.files[0].size]; }; }); f.on('pageerror', e => errs.push(e.message)); await f.goto(U); await go(f, 'quiz-48'); await quiz(f, 8); await f.fill('#cname', 'Oluwatobiloba Christopher Adekunle-Smith'); await f.waitForTimeout(400); await f.screenshot({ path: `${out}/cert-phone.png`, fullPage: true }); await f.click('#cdl'); const h = await f.evaluate(() => window.shared); assert.ok(h[2] > 50000 && h[1] === 'image/png', String(h));
+    // The longest title and text still fit.
+    await unlock(f); await f.reload(); const long = await f.evaluate(() => { let m = 1; for (let i = 1; i <= 116; i++) { const k = Object.keys(MODS).find(x => i >= MODS[x].first && i < MODS[x].first + MODS[x].L.length), k2 = Object.keys(MODS).find(x => m >= MODS[x].first && m < MODS[x].first + MODS[x].L.length); if (MODS[k].L[i - MODS[k].first][0].length > MODS[k2].L[m - MODS[k2].first][0].length) m = i; } return m; }); await go(f, 'certificate-' + long); await f.waitForTimeout(300); require('fs').writeFileSync(`${out}/cert-long.png`, Buffer.from((await f.evaluate(() => document.querySelector('#cert').toDataURL())).split(',')[1], 'base64')); console.log('certificates ok');
+  }
+  // New learners start with the welcome video and can skip it. Everyone else starts on the home page.
+  async function intro() {
+    const p = await mk({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await p.goto(U + '#home'); await p.waitForSelector('.pp'); assert.strictEqual(await p.evaluate(() => location.hash), '#welcome'); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/intro.png` }); await p.reload(); await p.waitForSelector('.skip'); await p.click('.skip'); await p.waitForSelector('.hero'); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/home-nav.png` });
+    await p.goto(U + '?again'); await p.waitForSelector('.hero'); await go(p, 'welcome'); assert.strictEqual(await p.locator('.skip').count(), 0);
+    const q = await mk({}); await q.goto(U + '#lesson-1'); await q.waitForSelector('.pp'); await q.goto(U + '?2'); await q.waitForSelector('.hero'); console.log('intro ok');
+  }
+  // Videos stop at the same place when the page is hidden, and stay stopped.
+  async function leave() {
+    const p = await mk({}), hide = v => p.evaluate(v => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v), at = () => p.inputValue('.ctl input'); await p.goto(U + '#lesson-1'); await p.waitForSelector('.pp'); await p.click('.pp'); await p.waitForTimeout(2500); await hide(true); const a = +await at(); assert.ok(a > 1, 'plays: ' + a); assert.strictEqual(await p.textContent('.pp'), 'Play'); await p.waitForTimeout(800); await hide(false); assert.strictEqual(+await at(), a); assert.strictEqual(await p.textContent('.pp'), 'Play'); assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('learnit-v1')).pos[1]), Math.round(a)); await p.click('.pp'); await p.waitForTimeout(900); assert.ok(+await at() > a);
+    await p.click('#tab-y'); await p.waitForFunction(() => window.yt); await p.waitForTimeout(60); await p.evaluate(() => { yt.state = 1; }); await hide(true); assert.strictEqual(await p.evaluate(() => yt.paused), 1); console.log('leave ok');
+  }
+  const parts = { certs, intro, leave, engine, pointing, video, locks, old, excel: () => course('excel'), sql: () => course('sql'), data: () => course('data'), phone, anim };
   const r = await Promise.allSettled(want.map(k => parts[k]()));
   r.forEach((x, i) => x.status === 'rejected' && bad.push(want[i] + ' stopped: ' + (x.reason.stack || x.reason).slice(0, 700)));
   console.log(bad.length ? bad.join('\n') : 'No problems found'); if (errs.length) console.log('page errors:', [...new Set(errs)].slice(0, 12)); await b.close(); process.exit(bad.length || errs.length ? 1 : 0);

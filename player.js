@@ -20,7 +20,7 @@ window.Player = (() => {
   const tbl = (rows, hl = []) => `<table><tr>${rows[0].map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.slice(1).map((r, i) => `<tr class="${[].concat(hl).includes(i + 1) ? 'hl' : ''}">${r.map(x => `<td class="${/^-?\$?[\d.,]+%?$/.test(x) ? 'num' : ''}">${x === null ? 'NULL' : esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
   // A table alone on the screen is as large as its width and height allow.
   const big = o => { const c = o[0].length, w = o[0].reduce((a, _, i) => a + Math.max(...o.map(r => String(r[i] ?? 'NULL').length)), 0); return +Math.min(4, (82 - 3.2 * c) / (.58 * w), (44 / o.length - 1.5) / 1.2).toFixed(2); };
-  let stop = null;
+  let stop = null, halt = null;
   // opt: { start, auto, onEnd, onLeave }
   function mount(root, A, timing, src, opt = {}) {
     stop?.();
@@ -142,14 +142,15 @@ window.Player = (() => {
     }
     function pause() { on = false; au.pause(); root.classList.remove('playing'); q('.pp').textContent = 'Play'; }
     function seek(x) { t = Math.max(0, Math.min(total, x)); if (!silent && au.readyState) au.currentTime = t; render(); }
-    const kill = () => { opt.onLeave?.(t >= total - 3 ? 0 : t); pause(); cancelAnimationFrame(raf); removeEventListener('resize', render); if (stop === kill) stop = null; };
+    const kill = () => { opt.onLeave?.(t >= total - 3 ? 0 : t); pause(); cancelAnimationFrame(raf); removeEventListener('resize', render); if (stop === kill) stop = halt = null; };
+    au.onplay = () => { if (!on) au.pause(); }; // the phone's lock screen must not start the sound without the picture
     au.onerror = () => { silent = true; last = performance.now(); };
     q('.stage').onclick = q('.pp').onclick = e => { e.stopPropagation(); on ? pause() : play(); };
     q('input').oninput = e => seek(+e.target.value);
     q('.sp').onclick = e => { rate = { 1: 1.25, 1.25: 1.5, 1.5: .75, .75: 1 }[rate]; au.playbackRate = rate; e.target.textContent = rate + 'x'; };
     q('.chap').onclick = e => { const b = e.target.closest('button'); if (b) { seek(+b.dataset.t); if (!on) play(); } };
-    addEventListener('resize', render); render(); stop = kill; if (opt.auto) play();
+    addEventListener('resize', render); render(); stop = kill; halt = () => { if (on) { pause(); opt.onLeave?.(t); } }; if (opt.auto) play();
     return { seek, play, pause, kill, get t() { return t; } };
   }
-  return { mount, stop: () => stop?.() };
+  return { mount, stop: () => stop?.(), pause: () => halt?.() };
 })();

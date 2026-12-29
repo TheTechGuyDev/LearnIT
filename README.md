@@ -10,7 +10,8 @@ It is a static site. Each push to `main` deploys it to GitHub Pages.
 - `content/mNN.js`: the lessons of module NN. `tools/AUTHORING.md` explains the format
 - `content/tNN.js` and `index.js`: made by `node tools/build.js`, which also checks every formula, query, quiz and video script. Do not edit them by hand
 - `media/yt.json`: YouTube videos for each lesson. `media/times.json`: when each sentence is spoken
-- `app.js`: screens, routing, progress (saved in the browser) and certificates
+- `app.js`: screens, routing and progress (saved in the browser)
+- `cert.js`: draws the certificates and saves them as images (`signature.png` is the signature)
 - `player.js`: draws the animated lessons in time with `audio/`
 - `sheet.js` and `engine.js`: the practice spreadsheet and its formulas. `sqlpad.js` and `lib/`: SQL practice with sql.js
 - `tools/serve.js`: local server. `tools/test.js`: browser tests. `tools/voice.py` and `tools/lexicon.py`: narration (Kokoro voice through sherpa-onnx)

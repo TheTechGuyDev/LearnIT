@@ -32,6 +32,8 @@ function nextUp(c) {
 }
 const bar = (p, c = '') => `<div class="bar ${c}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="${p}% complete"><i style="width:${p}%"></i></div>`;
 const I = { lock: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', ok: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>', play: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' };
+// A new learner sees the welcome video first. After that, or with any saved progress, the app opens on the home page.
+const isNew = () => !db.intro && !db.days.length && !Object.keys(db.quiz).length && !Object.keys(db.pos).some(i => +i) && !Object.keys(db.seen).length;
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 // Text in the content files uses **bold**, `code`, "- " lists, "1. " lists and ``` blocks. Older lessons use HTML.
 const inline = t => /<(b|p|ul)>/.test(t) ? t : esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
@@ -44,17 +46,17 @@ const row = (cls, href, t, sub, ok, ic = ok ? I.play : I.lock) => `<li class="${
 const V = {
   home() {
     const started = db.days.length > 0, c = course(db.last) || COURSES[0], s = cstat(c), go = nextUp(c), m = MODS[go[4]], mins = MODS[0].L[0][1];
-    const welcome = `<a class="wel" href="#welcome"><span class="pbtn">${I.play}</span><span><strong>${db.seen[0] ? 'Watch the welcome video again' : 'Watch the welcome video'}</strong><small>Meet Temidayo and see how LearnIT works. ${mins} min</small></span></a>`;
+    const welcome = `<a class="wel" href="#welcome"><span class="pbtn">${I.play}</span><span><strong>${db.seen[0] ? 'Watch the welcome video again' : 'Watch the welcome video'}</strong><small>Meet Temidayo Hassan and see how LearnIT works. ${mins} min</small></span></a>`;
     return `<section class="hero"><div class="wrap"><div class="hi"><h1 tabindex="-1">${started ? 'Welcome back' : 'Learn Excel, SQL and Data Analysis'}</h1><p>${started ? 'Pick up where you stopped.' : 'Start from zero with narrated videos, clear steps, quizzes and real practice. Free, with no account needed.'}</p></div>
       <a class="cont" href="#${go[0]}"><small>${go[1]}</small><strong>${esc(go[2])}</strong><span class="btn white">${go[3]}</span></a></div></section>
       <div class="wrap lift"><section class="card pcard" aria-label="Your progress"><div class="ptop"><h2>${c.n} progress</h2><b class="pct">${s.pct}%</b></div>${bar(s.pct)}
         <p class="segt">${m.t}</p><div class="seg" style="--n:${m.L.length}">${range(m).map((i, j) => open(i) || passed(i) ? `<a href="#lesson-${i}" class="${passed(i) ? 'done' : 'now'}" aria-label="Lesson ${j + 1}: ${passed(i) ? 'completed' : 'open'}">${passed(i) ? I.ok : j + 1}</a>` : `<span aria-label="Lesson ${j + 1}: locked">${I.lock}</span>`).join('')}</div>
         <div class="mini"><span><b>${s.q}</b> of ${s.lessons} lessons</span><span><b>${s.p}</b> of ${s.ps} practicals</span><span><b>${streak()}</b> day streak</span></div></section>${welcome}
-      <h2>Courses</h2>${V.cards()}<p class="by">LearnIT is created by Temidayo.</p></div>`;
+      <h2>Courses</h2>${V.cards()}<p class="by">LearnIT is created by Temidayo Hassan.</p></div>`;
   },
   cards: () => `<div class="courses">${COURSES.map((c, i) => { const s = cstat(c); return `<a href="#${c.k}" class="c${i + 1}"><h3>${c.n}</h3><p>${c.d}</p><span>${s.lessons} lessons${s.pct ? `. ${s.pct}% done` : ''}</span></a>`; }).join('')}</div>`,
   learn: () => `<div class="wrap"><h1 tabindex="-1">Choose a course</h1><p class="lead">The suggested order is Excel, SQL, then Data Analysis. You can start with any of them.</p>${V.cards()}</div>`,
-  welcome: () => `<div class="wrap lesson"><a class="back" href="#home">Home</a><h1 tabindex="-1">Welcome to LearnIT</h1><p class="lead">Meet Temidayo, see what you will learn, and find out how the lessons work.</p><div id="media" class="player"></div><div class="next"><a class="btn" href="#lesson-1">Start Excel</a><a class="btn line" href="#learn">Choose a course</a></div></div>`,
+  welcome: () => `<div class="wrap lesson">${isNew() ? '<a class="btn line skip" href="#home">Skip</a>' : '<a class="back" href="#home">Home</a>'}<h1 tabindex="-1">Welcome to LearnIT</h1><p class="lead">Meet Temidayo Hassan, see what you will learn, and find out how the lessons work.</p><div id="media" class="player"></div><div class="next"><a class="btn" href="#lesson-1">Start Excel</a><a class="btn line" href="#learn">Choose a course</a></div></div>`,
   course(c) {
     const s = cstat(c), n = nextLesson(c), cur = n && modOf(n);
     return `<div class="wrap"><a class="back" href="#learn">All courses</a><h1 tabindex="-1">${c.n}</h1><p class="lead">${c.d} Score ${PASS} out of ${NQ} in each quiz to unlock the next lesson.</p><div class="ptop"><span>${s.q} of ${s.lessons} lessons completed</span><b>${s.pct}%</b></div>${bar(s.pct)}
@@ -74,8 +76,9 @@ const V = {
       <div class="cols" id="read"><article>${l.body.map(b => `<h2>${inline(b[0])}</h2>${md(b[1])}`).join('')}</article>
       <aside><h2>${l.tryt || (courseOfMod(k).k === 'excel' ? 'Try it in Excel' : 'Try it yourself')}</h2><ol>${l.steps.map(s => `<li>${inline(s)}</li>`).join('')}</ol>${l.file ? fileBtn(l.file) : ''}<div class="warn"><b>Common mistake</b><p>${inline(l.mistake)}</p></div></aside></div>
       ${l.practice ? `<section class="prac"><h2>Practise here</h2><p>${inline(l.practice.intro)}</p><div id="prac"></div></section>` : ''}
-      <section class="card gate"><div><h2>${passed(i) ? 'Lesson complete' : 'Ready for the quiz?'}</h2><p>${passed(i) ? `Your best score is ${db.quiz[i]} out of ${NQ}.` : `${NQ} questions. Score ${PASS} or more to unlock ${what}.`}</p></div><div class="next"><a class="btn${passed(i) ? ' line' : ''}" href="#quiz-${i}">${db.quiz[i] ? 'Take the quiz again' : 'Take the quiz'}</a>${end && passed(i) ? `<a class="btn line" href="#theory-${k}">Theory questions</a>` : ''}${nx ? passed(i) ? `<a class="btn" href="#lesson-${nx}">Next lesson</a>` : `<span class="btn off">${I.lock}Next lesson</span>` : ''}</div></section></div>`;
+      <section class="card gate"><div><h2>${passed(i) ? 'Lesson complete' : 'Ready for the quiz?'}</h2><p>${passed(i) ? `Your best score is ${db.quiz[i]} out of ${NQ}.` : `${NQ} questions. Score ${PASS} or more to unlock ${what}.`}</p></div><div class="next"><a class="btn${passed(i) ? ' line' : ''}" href="#quiz-${i}">${db.quiz[i] ? 'Take the quiz again' : 'Take the quiz'}</a>${passed(i) ? `<a class="btn line" href="#certificate-${i}">Certificate</a>` : ''}${end && passed(i) ? `<a class="btn line" href="#theory-${k}">Theory questions</a>` : ''}${nx ? passed(i) ? `<a class="btn" href="#lesson-${nx}">Next lesson</a>` : `<span class="btn off">${I.lock}Next lesson</span>` : ''}</div></section></div>`;
   },
+  certificate: i => `<div class="wrap narrow"><a class="back" href="#lesson-${i}">Back to the lesson</a><h1 tabindex="-1">Your certificate</h1><p class="lead">${esc(title(i))}. Type your name as it should appear, then download it as an image.</p><div id="certs"></div></div>`,
   quiz: (i, l) => `<div class="wrap narrow"><a class="back" href="#lesson-${i}">Back to the lesson</a><h1 tabindex="-1">Quiz: ${esc(l.t)}</h1><div id="quiz"></div></div>`,
   theory: k => `<div class="wrap narrow"><a class="back" href="#module-${k}">${MODS[k].t}</a><h1 tabindex="-1">Theory questions</h1><p class="lead">Write your answer, compare it with the model answer, then tick the points you covered. Your own marking counts, so be honest.</p>${MC[k].theory.map((q, i) => { const a = db.theory[k]?.[i] || {}; return `<section class="th" data-i="${i}"><h2>${i + 1}. ${inline(q[0])}</h2><textarea id="th-${i}" rows="5" aria-label="Your answer to question ${i + 1}">${esc(a.text)}</textarea><div class="ans">${a.pts ? model(k, i) : '<button class="btn line" data-show>Compare with the model answer</button>'}</div></section>`; }).join('')}<div class="next"><a class="btn" href="#project-${k}">Go to the module practical</a></div></div>`,
   project: (k, p) => `<div class="wrap narrow"><a class="back" href="#module-${k}">${MODS[k].t}</a><h1 tabindex="-1">${esc(p.t)}</h1><p class="lead">${inline(p.intro)}</p>${p.file ? fileBtn(p.file) : ''}<div id="prac"></div></div>`,
@@ -85,16 +88,20 @@ const V = {
     return `<div class="wrap"><h1 tabindex="-1">Your progress</h1><div class="nums"><div><b>${total}</b>lessons passed</div><div><b>${all.length ? avg + '%' : '0'}</b>best quiz average</div><div><b>${streak()}</b>day streak</div></div>
       <div class="rows">${COURSES.map(c => { const s = cstat(c); return `<div><span><a href="#${c.k}">${c.n}</a> <small>${s.q} of ${s.lessons} lessons, ${s.p} of ${s.ps} practicals</small></span><b>${s.pct}%</b>${bar(s.pct)}</div>`; }).join('')}</div>
       ${weak.length ? `<h2>Worth another look</h2><ul class="weak">${weak.map(([k, v]) => `<li><a href="#lesson-${k}">${esc(title(k))}</a> <small>Quiz ${v}/${NQ}</small></li>`).join('')}</ul>` : ''}
-      <h2>Certificates</h2>${cs.length ? `<p>Choose a certificate and type your name as it should appear.</p><div class="cname"><select class="fld" id="cpick" aria-label="Certificate">${cs.map((c, i) => `<option value="${i}">${c.t}</option>`).join('')}</select><input class="fld" id="cname" maxlength="40" aria-label="Name on the certificate" placeholder="Your full name" value="${esc(db.name)}"><a class="btn" id="cdl" download="LearnIT-certificate.png">Download</a></div><canvas id="cert" width="1600" height="1130" role="img" aria-label="Certificate of completion"></canvas>` : '<p>You earn a certificate for every module you complete, and one for each level. A module is complete when its quizzes, practice sheets, theory questions and practical are done.</p>'}${near.length ? `<h3 class="mt">Modules you have started</h3><ul class="weak">${near.join('')}</ul>` : ''}
+      <h2>Certificates</h2>${cs.length ? '<p>Choose a certificate and type your name as it should appear.</p><div id="certs"></div>' : `<p>You earn a certificate for every quiz you pass with ${PASS} out of ${NQ} or more. There is also one for every module you complete, and one for each level.</p>`}${near.length ? `<h3 class="mt">Modules you have started</h3><ul class="weak">${near.join('')}</ul>` : ''}
       <h2>Your data</h2><p>Progress is saved in this browser on this device. Clearing your browser data removes it.</p><button class="btn line" id="wipe">Reset my progress</button></div>`;
   }
 };
 const fileBtn = f => `<button class="btn line file" data-file>Download ${esc(f.n)}</button>`;
 function download(f) { const rows = typeof f.rows === 'function' ? f.rows() : f.rows, q = v => { v = String(v ?? ''); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = f.n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const stamp = id => { if (!db.cert[id]) { db.cert[id] = today(); save(); } return db.cert[id]; };
+const lessonCert = i => { const k = modOf(i), c = courseOfMod(k), q = db.quiz[i]; return { group: 'Lessons', label: `${c.n}: ${title(i)}`, title: title(i), get date() { return stamp('q' + i); }, text: `For passing the lesson quiz with ${q} out of ${NQ} (${q * 100 / NQ}%). This is lesson\u00a0${i - MODS[k].first + 1} of the module “${MODS[k].t}” in the LearnIT ${c.n} course.` }; };
 function certs() {
-  const out = []; for (const c of COURSES) for (const l of c.levels) { const ks = l[2].filter(k => mstat(k).pct === 100), sum = f => l[2].reduce((a, k) => a + f(k), 0); if (ks.length === l[2].length && db.prac['f' + finalKey(l)]) out.push({ id: `${c.k}-${l[0]}`, t: `${c.n}: ${l[0]} level`, w: 'level', d: `${sum(k => MODS[k].L.length)} lessons, ${sum(k => mstat(k).ps + 1)} practicals, theory and the level project` }); ks.forEach(k => out.push({ id: 'm' + k, t: `${c.n}: ${MODS[k].t}`, w: 'module', d: `${MODS[k].L.length} lessons, ${plural(mstat(k).ps + 1, 'practical')} and theory` })); }
-  return out;
+  const levels = [], mods = []; for (const c of COURSES) for (const l of c.levels) { const ks = l[2].filter(k => mstat(k).pct === 100), sum = f => l[2].reduce((a, k) => a + f(k), 0); if (ks.length === l[2].length && db.prac['f' + finalKey(l)]) levels.push({ group: 'Levels', label: `${c.n}: ${l[0]} level`, title: `${c.n}: ${l[0]} level`, get date() { return stamp(`${c.k}-${l[0]}`); }, text: `For completing the whole ${l[0]} level of the LearnIT ${c.n} course: ${sum(k => MODS[k].L.length)} lessons, ${sum(k => mstat(k).ps + 1)} practicals, the theory questions and the level project.` }); ks.forEach(k => mods.push({ group: 'Modules', label: `${c.n}: ${MODS[k].t}`, title: `${c.n}: ${MODS[k].t}`, get date() { return stamp('m' + k); }, text: `For completing this module of the LearnIT ${c.n} course: ${plural(MODS[k].L.length, 'lesson')}, ${plural(mstat(k).ps + 1, 'practical')} and the theory questions.` })); }
+  return [...levels, ...mods, ...COURSES.flatMap(lessonsOf).filter(passed).map(lessonCert)];
 }
+const showCerts = list => { const r = $('#certs'); if (r) Cert.mount(r, list, t => { if (t !== undefined) { db.name = t; save(); } return db.name || ''; }); };
 const model = (k, i) => `<div class="msg"><b>Model answer</b>${md(MC[k].theory[i][1])}</div><fieldset><legend>I mentioned that:</legend>${MC[k].theory[i][2].map((p, j) => `<label><input type="checkbox" data-p="${j}" ${db.theory[k]?.[i]?.pts?.[j] ? 'checked' : ''}><span>${inline(p)}</span></label>`).join('')}</fieldset>`;
 
 // Shows what comes next over a finished video and goes there after a countdown, unless the learner stops it.
@@ -127,10 +134,15 @@ function steps(i, l) {
   $('#steps').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.to === 'quiz') location.hash = 'quiz-' + i; else (b.dataset.to === 'prac' ? $('.prac') : $('#' + b.dataset.to)).scrollIntoView({ behavior: 'smooth' }); };
 }
 
+// Videos stop at the same place when the learner leaves the browser or opens another tab.
+let ytPlayer = null;
+const away = () => { Player.pause(); try { if ([1, 3].includes(ytPlayer?.getPlayerState?.())) ytPlayer.pauseVideo(); } catch { /* the YouTube player is gone */ } };
+document.addEventListener('visibilitychange', () => document.hidden && away()); addEventListener('pagehide', away);
+
 let ytReady;
 const loadYT = () => ytReady ??= new Promise((ok, no) => { if (window.YT?.Player) return ok(); window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = no; document.head.append(s); setTimeout(no, 10000); }).catch(e => { ytReady = null; throw e; });
 function media(i, l, yt, auto) {
-  Player.stop(); stopNext(); const m = $('#media');
+  Player.stop(); stopNext(); ytPlayer = null; const m = $('#media');
   $('#tab-a').setAttribute('aria-selected', !yt); $('#tab-y').setAttribute('aria-selected', !!yt); m.setAttribute('aria-labelledby', yt ? 'tab-y' : 'tab-a');
   m.className = yt ? 'yt' : 'player';
   if (!yt) { video(i, l, m, auto); return; }
@@ -145,7 +157,7 @@ function media(i, l, yt, auto) {
   m.querySelector('.list').onclick = e => { const b = e.target.closest('button'); if (b) show(+b.dataset.k); }; mark();
   loadYT().then(() => {
     if (!box.isConnected) return; const v = l.yt[cur]; let playing = false;
-    player = new YT.Player(m.querySelector('.slot'), { width: '100%', height: '100%', videoId: v[0], playerVars: { start: v[1], ...(v[2] ? { end: v[2] } : {}), rel: 0, playsinline: 1, cc_load_policy: 1, ...(location.origin.startsWith('http') ? { origin: location.origin } : {}) },
+    player = ytPlayer = new YT.Player(m.querySelector('.slot'), { width: '100%', height: '100%', videoId: v[0], playerVars: { start: v[1], ...(v[2] ? { end: v[2] } : {}), rel: 0, playsinline: 1, cc_load_policy: 1, ...(location.origin.startsWith('http') ? { origin: location.origin } : {}) },
       events: { onReady: () => { ready = true; note.hidden = true; if (l.yt[cur] !== v) show(cur); }, onError: fail, onStateChange: e => { if (e.data === 1) { playing = true; note.hidden = true; stopNext(); } if (e.data === 0 && playing) { playing = false; ended(); } } } });
   }).catch(fail);
 }
@@ -196,9 +208,9 @@ function quiz(i, l) {
   };
   function end() {
     const nx = nextIn(i), k = modOf(i), lastOne = i === MODS[k].first + MODS[k].L.length - 1;
-    db.quiz[i] = Math.max(db.quiz[i] || 0, score); active(); const ok = score >= PASS;
-    box.innerHTML = `<div class="score ${ok ? 'ok' : ''}"><b>${score * 100 / NQ}%</b><p>${score} out of ${NQ}. ${ok ? `${score === NQ ? 'Full marks' : 'You passed'}. ${lastOne ? `The theory questions and module practical are unlocked${nx ? ', and so is the next module' : ''}.` : 'The next lesson is unlocked.'}` : `You need ${PASS} out of ${NQ} to unlock the next lesson. Look at this lesson again, then retry.`}</p></div>${miss.length ? `<h2>Review these</h2>${miss.map(q => `<div class="msg"><b>${esc(q.q)}</b><p>${esc(q.right)}. ${esc(q.why)}</p></div>`).join('')}` : ''}<div class="next">${ok ? (lastOne ? `<a class="btn" href="#theory-${k}">Theory questions</a>` : '') + (nx ? `<a class="btn${lastOne ? ' line' : ''}" href="#lesson-${nx}">${lastOne ? 'Next module' : 'Next lesson'}</a>` : '') : `<a class="btn" href="#lesson-${i}">Back to the lesson</a>`}<button class="btn line" data-again>Try again</button></div>`;
-    scrollTo(0, 0);
+    db.quiz[i] = Math.max(db.quiz[i] || 0, score); active(); const ok = score >= PASS; if (ok) stamp('q' + i);
+    box.innerHTML = `<div class="score ${ok ? 'ok' : ''}"><b>${score * 100 / NQ}%</b><p>${score} out of ${NQ}. ${ok ? `${score === NQ ? 'Full marks' : 'You passed'}. ${lastOne ? `The theory questions and module practical are unlocked${nx ? ', and so is the next module' : ''}.` : 'The next lesson is unlocked.'}` : `You need ${PASS} out of ${NQ} to unlock the next lesson. Look at this lesson again, then retry.`}</p></div>${ok ? '<section class="card certbox"><h2>You earned a certificate</h2><p>Type your name as it should appear, then download it as an image.</p><div id="certs"></div></section>' : ''}${miss.length ? `<h2>Review these</h2>${miss.map(q => `<div class="msg"><b>${esc(q.q)}</b><p>${esc(q.right)}. ${esc(q.why)}</p></div>`).join('')}` : ''}<div class="next">${ok ? (lastOne ? `<a class="btn" href="#theory-${k}">Theory questions</a>` : '') + (nx ? `<a class="btn${lastOne ? ' line' : ''}" href="#lesson-${nx}">${lastOne ? 'Next module' : 'Next lesson'}</a>` : '') : `<a class="btn" href="#lesson-${i}">Back to the lesson</a>`}<button class="btn line" data-again>Try again</button></div>`;
+    if (ok) showCerts([lessonCert(i)]); scrollTo(0, 0);
   }
   ask();
 }
@@ -212,27 +224,14 @@ function theory(k) {
   });
 }
 
-function cert() {
-  const c = $('#cert'); if (!c) return; const x = c.getContext('2d'), list = certs();
-  const draw = () => {
-    const it = list[$('#cpick').value]; db.cert[it.id] ??= new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-    const T = (t, y, w, z, col = '#111318') => { do { x.font = `${w} ${z}px Figtree, sans-serif`; z -= 2; } while (x.measureText(t).width > 1300); x.fillStyle = col; x.fillText(t, 800, y); };
-    x.fillStyle = '#0a5cff'; x.fillRect(0, 0, 1600, 1130); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(50, 50, 1500, 1030, 30); x.fill(); x.textAlign = 'center';
-    T('LearnIT', 185, 800, 60, '#0a5cff'); T('Certificate of completion', 320, 700, 52); T('This certifies that', 420, 400, 32, '#565c69'); T(db.name || 'Your name', 550, 800, 96);
-    x.fillStyle = '#ffb400'; x.fillRect(650, 600, 300, 10); T('completed the LearnIT ' + it.w, 700, 400, 32, '#565c69'); T(it.t, 770, 700, 48); T(it.d, 835, 400, 30, '#565c69');
-    T(db.cert[it.id], 970, 500, 32); save(); try { $('#cdl').href = c.toDataURL('image/png'); } catch { /* download not available */ }
-  };
-  $('#cpick').onchange = draw; $('#cname').oninput = e => { db.name = e.target.value; draw(); }; draw(); document.fonts?.load('700 40px Figtree').then(draw, () => {});
-}
-
 let turn = 0;
 async function route(first) {
-  Player.stop(); stopNext(); const me = ++turn, auto = autoplay; autoplay = false; let h = location.hash.slice(1); h = { theory: 'theory-1', project: 'project-1' }[h] || h; const m = h.match(/^(lesson|quiz|module|theory|project|final)-(\d+)$/), i = m && +m[2];
-  let v = 'home', html, after = () => {}, tab = 'learn'; const c0 = course(h), lesson = m && /lesson|quiz/.test(m[1]);
+  Player.stop(); stopNext(); ytPlayer = null; const me = ++turn, auto = autoplay; autoplay = false; let h = location.hash.slice(1); if (first === true && /^(home)?$/.test(h) && isNew()) { history.replaceState(null, '', '#welcome'); h = 'welcome'; } else if (h !== 'welcome' && !db.intro) { db.intro = 1; save(); } h = { theory: 'theory-1', project: 'project-1' }[h] || h; const m = h.match(/^(lesson|quiz|certificate|module|theory|project|final)-(\d+)$/), i = m && +m[2];
+  let v = 'home', html, after = () => {}, tab = 'learn'; const c0 = course(h), lesson = m && /lesson|quiz|cert/.test(m[1]);
   if (c0) { v = 'course'; db.last = c0.k; save(); html = V.course(c0); }
   else if (['learn', 'progress'].includes(h)) { v = h; html = V[h](); if (h === 'progress') tab = h; }
   else if (h === 'welcome') { v = 'lesson'; tab = 'home'; }
-  else if (lesson && modOf(i)) { v = m[1]; db.last = courseOfMod(modOf(i)).k; save(); if (!open(i) && !passed(i)) html = V.locked(nextLesson(courseOfMod(modOf(i))), 'This lesson is locked'); }
+  else if (lesson && modOf(i)) { v = m[1]; db.last = courseOfMod(modOf(i)).k; save(); if (!open(i) && !passed(i)) html = V.locked(nextLesson(courseOfMod(modOf(i))), 'This lesson is locked'); else if (v === 'certificate') { if (passed(i)) { html = V.certificate(i); after = () => showCerts([lessonCert(i)]); } else { location.replace('#lesson-' + i); return; } } }
   else if (m && !lesson && MODS[i] && i && (m[1] !== 'final' || MODS[i].final)) { v = m[1]; db.last = courseOfMod(i).k; save(); if (v === 'module') html = V.module(i); else if (v === 'final' ? !finalOpen(levelOf(i)) : !modDone(i)) html = V.locked(nextLesson(courseOfMod(i)), 'This part is locked'); }
   if (v === 'home') { tab = 'home'; html = V.home(); }
   if (!html) { // these screens need a content file
@@ -245,7 +244,7 @@ async function route(first) {
     else { const p = v === 'final' ? mc.final : mc.project; html = V.project(k, p); after = () => { practice(p, v[0] + k); if (p.file) $('[data-file]').onclick = () => download(p.file); }; }
   }
   app.innerHTML = html; after();
-  if (h === 'progress') { cert(); let sure = 0; $('#wipe').onclick = e => { if (!sure++) { e.target.textContent = 'Tap again to delete everything'; return; } db = fresh(); save(); route(); }; }
+  if (h === 'progress') { showCerts(certs()); let sure = 0; $('#wipe').onclick = e => { if (!sure++) { e.target.textContent = 'Tap again to delete everything'; return; } db = fresh(); save(); route(); }; }
   document.querySelectorAll('nav a').forEach((a, k) => { const on = a.hash === '#' + tab; if (on) { a.setAttribute('aria-current', 'page'); $('nav').style.setProperty('--at', k); } else a.removeAttribute('aria-current'); });
   document.title = (v === 'home' ? '' : app.querySelector('h1').textContent + ' | ') + 'LearnIT';
   if (first !== true) { scrollTo(0, 0); app.querySelector('h1').focus({ preventScroll: true }); }

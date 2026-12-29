@@ -2,7 +2,7 @@
 const V = [
 { t: 'Welcome to LearnIT', cols: 'ABC', rows: 5, cells: { A1: 'Item', B1: 'Cost', A2: 'Rent', B2: '500', A3: 'Food', B3: '200' }, fmt: head('A1', 'B1'), steps: [
   H('Welcome', T('Hello, and welcome to LearnIT. I am very happy that you are here.', 'Welcome to LearnIT', 'Free lessons, from zero')),
-  T('LearnIT was created by Temidayo, to help you learn practical skills from the very beginning, in simple words, and at your own speed.', 'Temidayo', 'Creator of LearnIT', 'red'),
+  T('LearnIT was created by Temidayo Hassan, to help you learn practical skills from the very beginning, in simple words, and at your own speed.', 'Temidayo Hassan', 'Creator of LearnIT', 'red'),
   C('You do not need any experience. If you can use a phone or a computer, you can start today. And if you already know a little, there is plenty here for you too.', 'Who it is for', 'Complete beginners', 'People who want to go further', 'Free to use'),
   H('What you will learn', C('So, what will you learn? There are three courses. Excel, then SQL, then Data Analysis. Each one goes from beginner to advanced.', 'The courses', 'Excel', 'SQL', 'Data Analysis')),
   S('The first course is Excel, the program people use to organise and calculate information. Shops, schools, banks and hospitals all use it, every single day.', { sel: 'A1:B3' }),
